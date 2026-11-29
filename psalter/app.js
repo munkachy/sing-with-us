@@ -1093,7 +1093,7 @@
       if (inv.drop) items = leaveOut(items, path, inv.drop[0], inv.drop[1]);
       if (W.psalm94[mode]) items = pasteAt(items, path, inv.at, [{ h: "Psalm 94 · Mode " + (MODE_NAME[mode] || mode) + " (sung by the cantors)" }].concat(W.psalm94[mode]));
       tag = ":ps94:" + mode;
-    } else if (state.hour === 1 && W.benedictus[path] && BENEDICTUS_TONE()) {
+    } else if (state.hour === 1 && W.benedictus[path] && BENEDICTUS_TONE() && !adventDay()) {   // Advent weekdays: psalm tone with text (adventWeekday)
       items = pasteAt(items || wholeFile(path), path, W.benedictus[path], [{ h: "Benedictus · English, Simple Tone, Mode 1" }].concat(BENEDICTUS_TONE()));
       tag = ":ben1";
     } else return recipe;
@@ -1242,6 +1242,41 @@
     });
     return Object.assign({}, recipe, { key: recipe.key + ":adv", items: items,
       note: (recipe.note ? recipe.note.replace(/\.$/, "") + "; " : "Pasted together: ") + "the Responsories from " + name + " (Advent book)." });
+  }
+  // The weekdays of Advent before 17 December (the choir's card, 29 Nov 2026: "Other Advent days use psalm tone with
+  // texts"): the Psalter's hours, but Matins takes the Advent book's two Responsories, Lauds its Benedictus antiphon and
+  // Vespers its Magnificat antiphon, each repeated after the canticle; the canticle is sung to that antiphon's psalm tone
+  // from the text (Lauds: the Psalter's own text, without the notated English Benedictus; Vespers: p. 546 in place of the
+  // Psalter's Magnificat notated in its own antiphon's mode). assembly.json "advent_weekdays" (season_psalms.py).
+  function adventDay() {
+    var A = asm && asm.advent_weekdays, d = dayDate();
+    if (!A || state.book !== "psalter" || state.day === 0 || seasonOf(d) !== "Advent" || d >= new Date(d.getFullYear(), 11, 17)) return null;
+    if (state.day === 6 && bvmSaturday(d)) return null;   // Our Lady's Saturday keeps her Office
+    var w = 1 + Math.floor(daysBetween(firstAdventSunday(d.getFullYear()), d) / 7);
+    return A.days["adv" + w + "-" + ["sun", "mon", "tue", "wed", "thu", "fri", "sat"][state.day]] || null;
+  }
+  function adventWeekday(recipe) {
+    var D = adventDay(), A = asm && asm.advent_weekdays;
+    if (!recipe || !D || plain || state.ref || [0, 1, 3].indexOf(state.hour) < 0) return recipe;
+    var path = fileKey(state.week, state.day, state.hour), P = A.psalter[path], items = recipe.items;
+    if (!P) return recipe;
+    if (state.hour === 0) {
+      ["r2", "r1"].forEach(function (r) {
+        if (!P[r] || !D[r]) return;
+        items = leaveOut(items, path, P[r][0], P[r][1]);
+        items = pasteAt(items, path, P[r][0], [{ h: (r === "r1" ? "First" : "Second") + " Responsory (Advent book)" }].concat(D[r]));
+      });
+    } else if (state.hour === 1 && P.ant && D.ben) {
+      items = pasteAt(items, path, P.after, [{ h: "The Antiphon again" }].concat(D.ben));
+      items = leaveOut(items, path, P.ant[0], P.ant[1]);
+      items = pasteAt(items, path, P.ant[0], [{ h: "At Benedictus, Antiphon (Advent book; the Benedictus to its psalm tone)" }].concat(D.ben));
+    } else if (state.hour === 3 && P.ant && P.cant && D.mag) {   // antiphon and canticle stand together: one cut, so they keep their order
+      items = leaveOut(items, path, P.ant[0], P.cant[1]);
+      items = pasteAt(items, path, P.ant[0], [{ h: "At Magnificat, Antiphon (Advent book; the Magnificat to its psalm tone)" }].concat(D.mag,
+        A.canticles.Magnificat, [{ h: "The Antiphon again" }], D.mag));
+    } else return recipe;
+    return Object.assign({}, recipe, { key: recipe.key + ":advwd", items: items,
+      note: (recipe.note ? recipe.note.replace(/\.$/, "") + "; " : "Pasted together: ") + "Advent's own " + (state.hour === 0 ? "Responsories" : state.hour === 1 ? "Benedictus antiphon" : "Magnificat antiphon") + " from the Advent book." });
   }
   function lentRecipe(sec) {
     if (!asm || sec.recipe !== "lent") return null;
@@ -1503,7 +1538,7 @@
       $("#beta-note").textContent = note; $("#beta-note").hidden = !note;
       var file = hourFile || idx.pdfs[path];
       current = whereIs(path);
-      var recipe = inBook ? feastRecipe() || seasonRecipe(books[state.book].sections[state.sec[state.book]]) || lentRecipe(books[state.book].sections[state.sec[state.book]]) || simpleRecipe(books[state.book].sections[state.sec[state.book]]) || seasonHourPages(books[state.book].sections[state.sec[state.book]]) : withReadings(withProper(moveVersicles(adventMatins(weeklyExtras(sundayRecipe() || complineRecipe() || sextRecipe() || saturdayRecipe() || weekRecipe() || matinsRecipe() || tedeumRecipe())))));
+      var recipe = inBook ? feastRecipe() || seasonRecipe(books[state.book].sections[state.sec[state.book]]) || lentRecipe(books[state.book].sections[state.sec[state.book]]) || simpleRecipe(books[state.book].sections[state.sec[state.book]]) || seasonHourPages(books[state.book].sections[state.sec[state.book]]) : withReadings(withProper(moveVersicles(adventWeekday(adventMatins(weeklyExtras(sundayRecipe() || complineRecipe() || sextRecipe() || saturdayRecipe() || weekRecipe() || matinsRecipe() || tedeumRecipe()))))));
       window.PSALTER_IN.recipe = recipe;   // what was pasted together (for checking it)
       hymnNote(recipe); tedeumNote(recipe); toneNote(recipe);
       $("#asm-note-text").textContent = recipe ? recipe.note : ""; $("#asm-note").hidden = !recipe || !recipe.note;
@@ -1843,7 +1878,7 @@
       base = midnight(d); state.day = d.getDay(); state.hour = hour; state.book = "psalter"; state.ref = null;
       var w = weekOf(d); if (w !== null) state.week = w;
       var r = null;
-      try { r = withReadings(withProper(moveVersicles(adventMatins(weeklyExtras(sundayRecipe() || complineRecipe() || sextRecipe() || saturdayRecipe() || weekRecipe() || matinsRecipe() || tedeumRecipe()))))); } catch (e) { r = null; }
+      try { r = withReadings(withProper(moveVersicles(adventWeekday(adventMatins(weeklyExtras(sundayRecipe() || complineRecipe() || sextRecipe() || saturdayRecipe() || weekRecipe() || matinsRecipe() || tedeumRecipe())))))); } catch (e) { r = null; }
       base = keep.base; state.day = keep.day; state.hour = keep.hour; state.book = keep.book; state.week = keep.week; state.ref = keep.ref;
       return r ? { key: r.key, files: Array.from(new Set(r.items.filter(Array.isArray).map(function (x) { return x[0]; }))) } : null;
     },   // for the season audit (munkachy/psalter books/tools/today_audit.js)

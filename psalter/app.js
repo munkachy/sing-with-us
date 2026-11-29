@@ -327,6 +327,14 @@
     }
     var eve = hour === 3 && (/^1st Vespers of following/.test(o.v) || o.n.some(function (n) { return /^St\. Bernard Abbey: 1st Vespers of following/.test(n); }));
     var t = eve ? addDays(d, 1) : d, ot = ordoDay(t);
+    // The Sundays of Advent have no rank in the ordo, but their Vespers are in the Advent book: I Vespers on Saturday
+    // evening, II Vespers on Sunday (the user, 29 Nov 2026: "Today was supposed to be first Vespers of Advent"), each
+    // with the Ordinary during Advent's responsory, hymn and versicle (assembly.json "seasonal", season_psalms.py)
+    if (hour === 3 && t.getDay() === 0 && seasonOf(t) === "Advent" && ot && !/Solemnity|Feast/.test(rankOf(ot) || "")) {
+      var ak = todayIn("Advent-Christmas", t), as = ak >= 0 && books["Advent-Christmas"].sections[ak], aw = eve ? "I Vespers" : "II Vespers";
+      var aj = as && /Sunday [IV]+ of Advent/.test(as.title) && asm && asm.seasonal && asm.seasonal[as.path] && asm.seasonal[as.path][aw] ? as.jumps.findIndex(function (x) { return x[0] === aw; }) : -1;
+      if (aj >= 0) return { book: "Advent-Christmas", k: ak, j: aj, note: "From the ordo: " + as.title + " (" + books["Advent-Christmas"].label + "), " + aw + ", with the Ordinary during Advent." };
+    }
     if (!ot || !/Solemnity|Feast/.test(rankOf(ot) || "")) return null;
     var want = eve ? ["I Vespers", "Vespers"] : [["Matins"], ["Lauds"], ["Sext"], ["II Vespers", "Vespers"]][hour];
     // Where the Saints book and a seasonal book both have the day (31 May 2026: the Visitation, and Trinity Sunday),
@@ -1087,10 +1095,17 @@
   // The Advent-Christmas and Lent-Easter books print an hour's antiphons and point to the psalms elsewhere ("Psalms
   // of Sunday, 633."): assembly.json "seasonal" (munkachy/psalter books/tools/season_psalms.py) has those hours with
   // each antiphon, its psalm and the antiphon again, as the Saints book's feasts (Christ the King, the user, 22 Nov 2026)
+  // The Sundays' cycle of years (A, B, C), from the First Sunday of Advent
+  function sundayCycle(d) {
+    var y = d.getFullYear(); if (d >= firstAdventSunday(y)) y++;
+    return ["C", "A", "B"][y % 3];
+  }
   function seasonRecipe(sec) {
-    var h = asm && asm.seasonal && asm.seasonal[sec.path], items = h && bookHour && h[bookHour];
+    var h = asm && asm.seasonal && asm.seasonal[sec.path], yr = h && bookHour && h[bookHour + " · Year " + sundayCycle(dayDate())];
+    var items = yr || h && bookHour && h[bookHour];
     if (!items || plain || state.ref) return null;
-    return seasonFix(sec, { key: "season:" + sec.path + ":" + bookHour, items: items.slice(), magnificat: /Vespers/.test(bookHour),
+    var own = items.some(function (it) { return it.h && /^Magnificat/.test(it.h); });   // an Advent Sunday's, in the tone its antiphon names
+    return seasonFix(sec, { key: "season:" + sec.path + ":" + bookHour + (yr ? ":" + sundayCycle(dayDate()) : ""), items: items.slice(), magnificat: /Vespers/.test(bookHour) && !own,
       note: "Pasted together: " + sec.title + ", " + bookHour + ", with the psalms it points to put in their places." });
   }
   // What the seasonal books' feasts point to, put in by hand from the pages (the user, 22 Nov 2026: Christ the King).

@@ -928,7 +928,15 @@
   var magnChoice = null;
   function magnificatAuto(hour) {
     var d = dayDate(), feastDay = /^I Vespers/.test(hour || "") ? addDays(d, 1) : d, o = ordoDay(feastDay);
-    return d.getDay() === 6 || d.getDay() === 0 || rankOf(o) === "Solemnity";
+    return d.getDay() === 6 || d.getDay() === 0 || rankOf(o) === "Solemnity" || adventFeast(feastDay);
+  }
+  // Feasts and solemnities in Advent take the 2nd alternate tone at the Gospel canticles (the choir's card, 29 Nov 2026:
+  // "Solemnities/Feasts use 2nd alternate tone"): the Saints book's alternate tones run Magnificat Simple (p. 756),
+  // Solemn (p. 759); Benedictus English (p. 765), Latin (p. 768). So the Solemn Magnificat and the Latin Benedictus.
+  function adventFeast(d) { return seasonOf(d) === "Advent" && /Solemnity|Feast/.test(rankOf(ordoDay(d)) || ""); }
+  function feastBenedictus(F) {
+    return adventFeast(dayDate()) && F.tones.latin && F.tones.latin.benedictus ? { h: "Benedictus · Latin, Simple Tone, Mode 1 (the 2nd alternate tone, as on feasts in Advent)", s: F.tones.latin.benedictus }
+      : { h: "Benedictus · English, Simple Tone, Mode 1", s: F.tones.benedictus.simple };
   }
   function magnificatSolemn(hour) { return magnChoice === null ? magnificatAuto(hour) : magnChoice; }
   function toneNote(recipe) {
@@ -987,8 +995,9 @@
         items.push({ h: lauds ? "Benedictus" : "Magnificat" }); items = items.concat(lauds ? F.benedictus : F.magnificat);
         if (F.tones) {   // the words, then the same canticle with its English notes underneath
           var solemn = !lauds && magnificatSolemn(hour);
-          items.push({ h: lauds ? "Benedictus · English, Simple Tone, Mode 1" : "Magnificat · English, " + (solemn ? "Solemn" : "Simple") + " Tone, Mode II D" });
-          items = items.concat(lauds ? F.tones.benedictus.simple : F.tones.magnificat[solemn ? "solemn" : "simple"]);
+          var fb = feastBenedictus(F);
+          items.push({ h: lauds ? fb.h : "Magnificat · English, " + (solemn ? "Solemn" : "Simple") + " Tone, Mode II D" });
+          items = items.concat(lauds ? fb.s : F.tones.magnificat[solemn ? "solemn" : "simple"]);
         }
       }
       if (x.ins === "psalm94" && asm.weekly && asm.weekly.psalm94[x.mode]) { items.push({ h: "Psalm 94 · Mode " + x.label + " (sung by the cantors)" }); items = items.concat(asm.weekly.psalm94[x.mode]); }
@@ -1002,7 +1011,7 @@
       var hk = sextHymn(dayDate(), false), S = asm.sext;
       items = [S.opening, { h: "Hymn: " + SEXT_HYMN[hk] }, S.hymns[hk], { h: sec.title.replace(/ \(.*/, "") + " · Sext" }].concat(items, [{ h: "Conclusion" }, S.conclusion]);
     }
-    return { key: "feast:" + sec.path + ":" + hour + ":" + teChoice + ":" + (/Vespers/.test(hour) && magnificatSolemn(hour)), items: items, tedeum: hour === "Matins", magnificat: /Vespers/.test(hour),
+    return { key: "feast:" + sec.path + ":" + hour + ":" + teChoice + ":" + (/Vespers/.test(hour) && magnificatSolemn(hour)) + (adventFeast(dayDate()) ? ":adv" : ""), items: items, tedeum: hour === "Matins", magnificat: /Vespers/.test(hour),
       note: "Pasted together: " + sec.title + ", " + hour + ", from the Saints book, with the pages it points to put in their places." };
   }
   function simpleRecipe(sec) {
@@ -1192,7 +1201,8 @@
       items = items.concat([{ h: lauds ? "Benedictus" : "Magnificat" }], lauds ? F.benedictus : F.magnificat);
       if (F.tones) {
         var solemn = !lauds && magnificatSolemn(bookHour);
-        items = items.concat([{ h: lauds ? "Benedictus · English, Simple Tone, Mode 1" : "Magnificat · English, " + (solemn ? "Solemn" : "Simple") + " Tone, Mode II D" }], lauds ? F.tones.benedictus.simple : F.tones.magnificat[solemn ? "solemn" : "simple"]);
+        var fb = feastBenedictus(F);
+        items = items.concat([{ h: lauds ? fb.h : "Magnificat · English, " + (solemn ? "Solemn" : "Simple") + " Tone, Mode II D" }], lauds ? fb.s : F.tones.magnificat[solemn ? "solemn" : "simple"]);
       }
       extra.push(lauds ? "the Benedictus" : "the Magnificat");
     }

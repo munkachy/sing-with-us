@@ -1210,6 +1210,29 @@
     return items && seasonFix(sec, { key: "hour:" + sec.path + ":" + bookHour, items: items,
       note: sec.title + ", " + bookHour + ": only this hour's own pages." });
   }
+  // The Sundays of Advent at Matins: the Psalter's Sunday Matins (psalms, readings, Te Deum as usual), but the two
+  // Responsories "Through the Year" give way to the Advent book's own; on the First Sunday the first is the Great
+  // Responsory "Aspiciens a longe" (the user, 29 Nov 2026; the choir's card). assembly.json "advent_matins", from
+  // munkachy/psalter books/tools/season_psalms.py advent_matins(). The reading keeps its place before each Responsory.
+  function adventMatins(recipe) {
+    var A = asm && asm.advent_matins;
+    if (!recipe || !A || plain || state.ref || state.book !== "psalter" || state.hour !== 0 || state.day !== 0) return recipe;
+    var d = dayDate();
+    if (seasonOf(d) !== "Advent") return recipe;
+    var path = fileKey(state.week, 0, 0), P = A.psalter[path];
+    var k = todayIn("Advent-Christmas", d), sec = k >= 0 && books["Advent-Christmas"].sections[k], S = sec && A.sundays[sec.path];
+    if (!P || !S) return recipe;
+    var items = recipe.items, name = sec.title;
+    ["r2", "r1"].forEach(function (r) {
+      var x = P[r]; if (!x || !S[r]) return;
+      items = leaveOut(items, path, x.resp[0], x.resp[1]);
+      var h = r === "r1" && S.great ? "First Responsory: the Great Responsory, Aspiciens a longe (" + name + ")" : (r === "r1" ? "First" : "Second") + " Responsory (" + name + ")";
+      items = pasteAt(items, path, x.resp[0], [{ h: h }].concat(S[r]));
+      items = leaveOut(items, path, x.label[0], x.label[1]);   // "Through the Year" above the reading
+    });
+    return Object.assign({}, recipe, { key: recipe.key + ":adv", items: items,
+      note: (recipe.note ? recipe.note.replace(/\.$/, "") + "; " : "Pasted together: ") + "the Responsories from " + name + " (Advent book)." });
+  }
   function lentRecipe(sec) {
     if (!asm || sec.recipe !== "lent") return null;
     var items = [];
@@ -1470,7 +1493,7 @@
       $("#beta-note").textContent = note; $("#beta-note").hidden = !note;
       var file = hourFile || idx.pdfs[path];
       current = whereIs(path);
-      var recipe = inBook ? feastRecipe() || seasonRecipe(books[state.book].sections[state.sec[state.book]]) || lentRecipe(books[state.book].sections[state.sec[state.book]]) || simpleRecipe(books[state.book].sections[state.sec[state.book]]) || seasonHourPages(books[state.book].sections[state.sec[state.book]]) : withReadings(withProper(moveVersicles(weeklyExtras(sundayRecipe() || complineRecipe() || sextRecipe() || saturdayRecipe() || weekRecipe() || matinsRecipe() || tedeumRecipe()))));
+      var recipe = inBook ? feastRecipe() || seasonRecipe(books[state.book].sections[state.sec[state.book]]) || lentRecipe(books[state.book].sections[state.sec[state.book]]) || simpleRecipe(books[state.book].sections[state.sec[state.book]]) || seasonHourPages(books[state.book].sections[state.sec[state.book]]) : withReadings(withProper(moveVersicles(adventMatins(weeklyExtras(sundayRecipe() || complineRecipe() || sextRecipe() || saturdayRecipe() || weekRecipe() || matinsRecipe() || tedeumRecipe())))));
       window.PSALTER_IN.recipe = recipe;   // what was pasted together (for checking it)
       hymnNote(recipe); tedeumNote(recipe); toneNote(recipe);
       $("#asm-note-text").textContent = recipe ? recipe.note : ""; $("#asm-note").hidden = !recipe || !recipe.note;
@@ -1810,7 +1833,7 @@
       base = midnight(d); state.day = d.getDay(); state.hour = hour; state.book = "psalter"; state.ref = null;
       var w = weekOf(d); if (w !== null) state.week = w;
       var r = null;
-      try { r = withReadings(withProper(moveVersicles(weeklyExtras(sundayRecipe() || complineRecipe() || sextRecipe() || saturdayRecipe() || weekRecipe() || matinsRecipe() || tedeumRecipe())))); } catch (e) { r = null; }
+      try { r = withReadings(withProper(moveVersicles(adventMatins(weeklyExtras(sundayRecipe() || complineRecipe() || sextRecipe() || saturdayRecipe() || weekRecipe() || matinsRecipe() || tedeumRecipe()))))); } catch (e) { r = null; }
       base = keep.base; state.day = keep.day; state.hour = keep.hour; state.book = keep.book; state.week = keep.week; state.ref = keep.ref;
       return r ? { key: r.key, files: Array.from(new Set(r.items.filter(Array.isArray).map(function (x) { return x[0]; }))) } : null;
     },   // for the season audit (munkachy/psalter books/tools/today_audit.js)

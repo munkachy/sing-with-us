@@ -330,10 +330,10 @@
     // The Sundays of Advent have no rank in the ordo, but their Vespers are in the Advent book: I Vespers on Saturday
     // evening, II Vespers on Sunday (the user, 29 Nov 2026: "Today was supposed to be first Vespers of Advent"), each
     // with the Ordinary during Advent's responsory, hymn and versicle (assembly.json "seasonal", season_psalms.py)
-    if (hour === 3 && t.getDay() === 0 && seasonOf(t) === "Advent" && ot && !/Solemnity|Feast/.test(rankOf(ot) || "")) {
-      var ak = todayIn("Advent-Christmas", t), as = ak >= 0 && books["Advent-Christmas"].sections[ak], aw = eve ? "I Vespers" : "II Vespers";
+    if ((hour === 3 || hour === 1 && !eve) && t.getDay() === 0 && seasonOf(t) === "Advent" && ot && !/Solemnity|Feast/.test(rankOf(ot) || "")) {   // and Lauds, from the Advent book too
+      var ak = todayIn("Advent-Christmas", t), as = ak >= 0 && books["Advent-Christmas"].sections[ak], aw = hour === 1 ? "Lauds" : eve ? "I Vespers" : "II Vespers";
       var aj = as && /Sunday [IV]+ of Advent/.test(as.title) && asm && asm.seasonal && asm.seasonal[as.path] && asm.seasonal[as.path][aw] ? as.jumps.findIndex(function (x) { return x[0] === aw; }) : -1;
-      if (aj >= 0) return { book: "Advent-Christmas", k: ak, j: aj, note: "From the ordo: " + as.title + " (" + books["Advent-Christmas"].label + "), " + aw + ", with the Ordinary during Advent." };
+      if (aj >= 0) return { book: "Advent-Christmas", k: ak, j: aj, note: "From the ordo: " + as.title + " (" + books["Advent-Christmas"].label + "), " + aw + ", with the Ordinary during Advent." };   // Lauds: its Benedictus by the year
     }
     if (!ot || !/Solemnity|Feast/.test(rankOf(ot) || "")) return null;
     var want = eve ? ["I Vespers", "Vespers"] : [["Matins"], ["Lauds"], ["Sext"], ["II Vespers", "Vespers"]][hour];
@@ -1104,7 +1104,7 @@
     var h = asm && asm.seasonal && asm.seasonal[sec.path], yr = h && bookHour && h[bookHour + " · Year " + sundayCycle(dayDate())];
     var items = yr || h && bookHour && h[bookHour];
     if (!items || plain || state.ref) return null;
-    var own = items.some(function (it) { return it.h && /^Magnificat/.test(it.h); });   // an Advent Sunday's, in the tone its antiphon names
+    var own = items.some(function (it) { return it.h && /^(Magnificat|Benedictus)/.test(it.h); });   // an Advent Sunday's, in the tone its antiphon names
     return seasonFix(sec, { key: "season:" + sec.path + ":" + bookHour + (yr ? ":" + sundayCycle(dayDate()) : ""), items: items.slice(), magnificat: /Vespers/.test(bookHour) && !own,
       note: "Pasted together: " + sec.title + ", " + bookHour + ", with the psalms it points to put in their places." });
   }

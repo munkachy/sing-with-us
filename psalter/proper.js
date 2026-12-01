@@ -184,9 +184,9 @@
     var cs = document.querySelector('#pdf-pages .proper-slot[data-part="cap"]'), os = document.querySelector('#pdf-pages .proper-slot[data-part="ora"]');
     if (cs && pl.cap) cs.appendChild(capEl(pl));
     if (os && pl.ora) os.appendChild(oraEl(pl));
-    if (IN.inBook()) {   // no slots in a seasonal book or the book's own pages: the Proper after the pages
-      if (pl.cap) box.appendChild(capEl(pl));
-      if (pl.ora && !pl.ora.choose) box.appendChild(oraEl(pl));
+    if (IN.inBook()) {   // what has no slot in the book's pages (app.js bookProper()) follows them
+      if (pl.cap && !cs) box.appendChild(capEl(pl));
+      if (pl.ora && !pl.ora.choose && !os) box.appendChild(oraEl(pl));
       box.hidden = !box.children.length;
     }
     restorePlace();

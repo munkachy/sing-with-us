@@ -1032,6 +1032,27 @@
     return { key: "feast:" + sec.path + ":" + hour + ":" + teChoice + ":" + (/Vespers/.test(hour) && magnificatSolemn(hour)) + (adventFeast(dayDate()) ? ":adv" : ""), items: items, tedeum: hour === "Matins", magnificat: /Vespers/.test(hour),
       note: "Pasted together: " + sec.title + ", " + hour + ", from the Saints book, with the pages it points to put in their places." };
   }
+  // The hebdomadarian's capitulum in a feast's or seasonal hour goes where the book's Short Responsory starts (the user,
+  // 1 Dec 2026: "the capitulum is supposed to go where the short responsory is"); the Oration at the end. Sext: both
+  // before the Conclusion. assembly.json "book_proper_at" (season_psalms.py book_proper_at()), else the page's own
+  // "Short Responsory…" heading. Without a place the Proper still follows the pages (proper.js).
+  function bookProper(recipe) {
+    if (!recipe || !recipe.items || plain || state.ref || !asm || !window.PROPER || !bookHour || /^Matins/.test(bookHour)) return recipe;
+    var sec = books[state.book].sections[state.sec[state.book]], P = asm.book_proper_at && asm.book_proper_at[sec.path], items = recipe.items.slice(), done = false;
+    if (/^Sext/.test(bookHour)) {
+      var c = items.findIndex(function (it) { return !Array.isArray(it) && it.h === "Conclusion"; });
+      if (c < 0) return recipe;
+      items = items.slice(0, c).concat([{ proper: "cap" }, { proper: "ora" }], items.slice(c));
+    } else {
+      var pt = P && (P[bookHour + " · Year " + sundayCycle(dayDate())] || P[bookHour]);
+      var h = items.findIndex(function (it) { return !Array.isArray(it) && it.h && /^Short Responsory/.test(it.h); });
+      if (h >= 0) { items = items.slice(0, h).concat([{ proper: "cap" }], items.slice(h)); done = true; }
+      else if (pt) { var n = items.length; items = pasteAt(items, pt[0], [pt[1], pt[2]], [{ proper: "cap" }]); done = items.length > n; }
+      if (!done) return recipe;
+      items.push({ proper: "ora" });
+    }
+    return Object.assign({}, recipe, { items: items, key: recipe.key + ":bp" });
+  }
   function simpleRecipe(sec) {
     if (!asm || !asm.feasts) return null;
     if (sec.recipe === "latin" && asm.feasts.tones) {
@@ -1590,7 +1611,7 @@
       $("#beta-note").textContent = note; $("#beta-note").hidden = !note;
       var file = hourFile || idx.pdfs[path];
       current = whereIs(path);
-      var recipe = inBook ? feastRecipe() || seasonRecipe(books[state.book].sections[state.sec[state.book]]) || lentRecipe(books[state.book].sections[state.sec[state.book]]) || simpleRecipe(books[state.book].sections[state.sec[state.book]]) || seasonHourPages(books[state.book].sections[state.sec[state.book]]) : withReadings(withProper(moveVersicles(adventWeekday(adventMatins(weeklyExtras(lateAdvent() || sundayRecipe() || complineRecipe() || sextRecipe() || saturdayRecipe() || weekRecipe() || matinsRecipe() || tedeumRecipe()))))));
+      var recipe = inBook ? bookProper(feastRecipe() || seasonRecipe(books[state.book].sections[state.sec[state.book]]) || lentRecipe(books[state.book].sections[state.sec[state.book]]) || simpleRecipe(books[state.book].sections[state.sec[state.book]]) || seasonHourPages(books[state.book].sections[state.sec[state.book]])) : withReadings(withProper(moveVersicles(adventWeekday(adventMatins(weeklyExtras(lateAdvent() || sundayRecipe() || complineRecipe() || sextRecipe() || saturdayRecipe() || weekRecipe() || matinsRecipe() || tedeumRecipe()))))));
       window.PSALTER_IN.recipe = recipe;   // what was pasted together (for checking it)
       hymnNote(recipe); tedeumNote(recipe); toneNote(recipe);
       $("#asm-note-text").textContent = recipe ? recipe.note : ""; $("#asm-note").hidden = !recipe || !recipe.note;

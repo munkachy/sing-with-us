@@ -119,7 +119,18 @@
     var secs = books[book].sections, ft = tagsFor(date);
     for (var i = 0; i < ft.tags.length; i++)
       for (var k = 0; k < secs.length; k++) if (secs[k].tag && tagFits(secs[k].tag, ft.tags[i])) return k;
+    if (book === "Sanctoral" && dedicationDay(date)) return secs.findIndex(function (x) { return x.tag === "d:11-09"; });
     return -1;
+  }
+  // A church's dedication or its anniversary (1 Dec, the Cathedral of St. Paul in Birmingham, a Feast in the Liber): the
+  // Saints book's Common of the Dedication of a Church says "All is said as on the Feast of the Dedication of the
+  // Archbasilica of the Most Holy Savior, 640", printing its own only for Paschaltide and Lent (not done here). So the
+  // day opens the Lateran's office, 9 Nov (the user, 1 Dec 2026: "it should be the special feast day for the cathedral").
+  function dedicationDay(d) {
+    var S = extrasData.sanctoral && extrasData.sanctoral.days, s = S && S[ymd(d).slice(5)], o = ordoDay(d), se = seasonOf(d);
+    if (/Lent|Passiontide|Paschaltide|Ascension/.test(se)) return false;
+    var said = (s ? s.join(" ") + " " : "") + (o ? o.t + " " + (o.r || "") + " " + o.n.join(" ") : "");
+    return /DEDICATION/i.test(said) && /\b(Feast|Solemnity)\b/i.test(said) && !/Lateran|Archbasilica/i.test(said);
   }
   // The best hour to open in a section: the right day if the section has several, then the hour by the clock
   function jumpFor(sec, date) {
@@ -351,7 +362,7 @@
       if (k < 0) continue;
       var sec = books[order[b]].sections[k];
       for (var w = 0; w < want.length; w++) for (var j = 0; j < sec.jumps.length; j++)
-        if (sec.jumps[j][0].replace(/ \(\d\)$/, "") === want[w]) return { book: order[b], k: k, j: j, note: "From the ordo: " + sec.title + " (" + books[order[b]].label + "), " + want[w] + "." };
+        if (sec.jumps[j][0].replace(/ \(\d\)$/, "") === want[w]) return { book: order[b], k: k, j: j, note: "From the ordo: " + (order[b] === "Sanctoral" && sec.tag === "d:11-09" && dedicationDay(t) ? "the anniversary of a church's dedication; the Common of the Dedication says all is as on the " + sec.title + " (" + books[order[b]].label + ")" : sec.title + " (" + books[order[b]].label + ")") + ", " + want[w] + "." };
     }
     return null;
   }

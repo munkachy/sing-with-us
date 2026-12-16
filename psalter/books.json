@@ -717,32 +717,32 @@
     "pages": 25,
     "jumps": [
      [
-      "Matins",
+      "Matins · On Sunday",
       0,
       0.211
      ],
      [
-      "Lauds",
+      "Lauds · On Sunday",
       8,
       0.25
      ],
      [
-      "Sext",
+      "Sext · On Sunday",
       12,
       0.318
      ],
      [
-      "Matins",
+      "Matins · On a weekday",
       13,
       0.194
      ],
      [
-      "Lauds",
+      "Lauds · On a weekday",
       19,
       0.64
      ],
      [
-      "Sext",
+      "Sext · On a weekday",
       23,
       0.65
      ]

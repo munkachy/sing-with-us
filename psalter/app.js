@@ -347,6 +347,14 @@
       if (hour === 3 && lateAdventDate(t)) aj = -1;   // from 17 December: the psalter page's lateAdvent() (the date's O antiphon)
       if (aj >= 0) return { book: "Advent-Christmas", k: ak, j: aj, note: "From the ordo: " + as.title + " (" + books["Advent-Christmas"].label + "), " + aw + ", with the Ordinary during Advent." };   // Lauds: its Benedictus by the year
     }
+    // 24 December (the choir's card "End of Advent", 16 Dec 2026: "Dec. 24 Matins: p. 127 on weekday; p. 114 on Sunday"):
+    // the Advent book's Vigil of the Nativity, "On Sunday" or "On a weekday", at Matins and Lauds, and on Sunday at Sext;
+    // a weekday's Sext is the Psalter's with the Vigil's antiphon and versicle (lateSext). Vespers: I Vespers of the Nativity.
+    if (!eve && hour <= 2 && ymd(t).slice(5) === "12-24" && !(hour === 2 && t.getDay() !== 0)) {
+      var vk = books["Advent-Christmas"].sections.findIndex(function (s) { return s.tag === "d:12-24"; }), vs = vk >= 0 && books["Advent-Christmas"].sections[vk];
+      var vw = HOURS[hour] + (t.getDay() === 0 ? " · On Sunday" : " · On a weekday"), vj = vs ? vs.jumps.findIndex(function (x) { return x[0] === vw; }) : -1;
+      if (vj >= 0) return { book: "Advent-Christmas", k: vk, j: vj, note: "24 December: " + vs.title.replace(/^24 December: /, "") + " (" + books["Advent-Christmas"].label + "), " + vw + (hour === 1 && t.getDay() !== 0 ? ", with the psalms of " + ["", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][t.getDay()] + " IV" : "") + "." };
+    }
     if (!ot || !/Solemnity|Feast/.test(rankOf(ot) || "")) return null;
     var want = eve ? ["I Vespers", "Vespers"] : [["Matins"], ["Lauds"], ["Sext"], ["II Vespers", "Vespers"]][hour];
     // Where the Saints book and a seasonal book both have the day (31 May 2026: the Visitation, and Trinity Sunday),
@@ -786,15 +794,56 @@
     return d.getDay() === 0 ? "sunday" : "ferial";
   }
   function seasonWords(season) { return season === "year" ? "through the year" : season === "Ascension to Pentecost" ? "from the Ascension to Pentecost" : "of " + season; }
+  // 17-23 December, Monday to Saturday (the choir's card "End of Advent", 16 Dec 2026: p. 80 "contains antiphons for
+  // Lauds, Sext, and Vespers psalmody"; "The Psalter volume is needed ... for Sext every day except Sunday"): the day's
+  // one antiphon from the Advent book in place of the Psalter's Advent antiphon, before and after the psalms (where the
+  // page prints none for Advent, Week IV Saturday, in place of the "Through the Year" one). assembly.json "advent_late" "sext".
+  function lateSext(e, d, items) {
+    lateSext.on = false;
+    var L = asm.advent_late, md = lateAdventDate(d), name = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][state.day];
+    var vig = ymd(d).slice(5) === "12-24" && L.vigil_sext;   // the Vigil on a weekday: its antiphon and versicle
+    var A = state.day > 0 && d.getDay() === state.day && (vig ? vig.ant : md && L.sext && L.sext[name]);
+    if (!A) return items;
+    var m = e.marks, end = function (i) { return i + 1 < m.length ? [m[i + 1][0], m[i + 1][1]] : e.end; };
+    var spans = [];
+    m.forEach(function (x, i) { if (x[2] === "season" && x[3] === "Advent" && !x[4]) spans.push([[x[0], x[1]], end(i)]); });
+    if (spans.length < 2) { spans = []; m.forEach(function (x, i) { if ((x[2] === "one" || x[2] === "year") && !x[4]) spans.push([[x[0], x[1]], end(i)]); }); }
+    if (spans.length < 2) return items;
+    var path = e.path;
+    [1, 0].forEach(function (k) {
+      var sp = spans[k], out = [], put = false;
+      items.forEach(function (it) {
+        var inside = Array.isArray(it) && it[0] === path && after(it, path, sp[0]) && !after(it, path, sp[1]);
+        if (!inside) { out.push(it); return; }
+        if (!put) { out = out.concat([{ h: k === 0 ? (vig ? "Antiphon (24 December, Advent book)" : "Antiphon (17 to 23 December · " + name + ", Advent book)") : "The Antiphon again" }], A); put = true; }
+      });
+      items = out;
+    });
+    if (vig) {   // the Vigil's versicle for the Psalter's Advent one
+      var vi = -1, s1 = spans[1][0];   // the first Advent text after the antiphon repeated: the versicle
+      m.forEach(function (x, i) { if (vi < 0 && x[2] === "season" && x[3] === "Advent" && (x[0] > s1[0] || x[0] === s1[0] && x[1] > s1[1] + 1e-6)) vi = i; });
+      if (vi >= 0) {
+        var a = [m[vi][0], m[vi][1]], b = end(vi), put2 = false, out2 = [];
+        items.forEach(function (it) {
+          if (Array.isArray(it) && it[0] === path && after(it, path, a) && !after(it, path, b)) { if (!put2) { out2 = out2.concat([{ h: "Versicle (24 December, Advent book)" }], vig.verse); put2 = true; } return; }
+          out2.push(it);
+        });
+        items = out2;
+      }
+    }
+    lateSext.on = true;
+    return items;
+  }
   function sextRecipe() {
     if (!asm || !asm.marks || plain || state.ref || state.book !== "psalter" || state.hour !== 2) return null;
     var e = asm.marks[fileKey(state.week, state.day, 2)];
     if (!e) return null;
     var d = dayDate(), bvm = d.getDay() === 6 && bvmSaturday(d), season = seasonOf(d), hk = sextHymn(d, bvm), S = asm.sext;
-    var items = [S.opening, { h: "Hymn: " + SEXT_HYMN[hk] }, S.hymns[hk]].concat(cutFile(e, season, bvm), [{ h: "Conclusion" }, S.conclusion]);
-    return { key: "sext:" + fileKey(state.week, state.day, 2) + ":" + season + ":" + bvm + ":" + hk, items: items,
+    var items = [S.opening, { h: "Hymn: " + SEXT_HYMN[hk] }, S.hymns[hk]].concat(lateSext(e, d, cutFile(e, season, bvm)), [{ h: "Conclusion" }, S.conclusion]);
+    return { key: "sext:" + fileKey(state.week, state.day, 2) + ":" + season + ":" + bvm + ":" + hk + (lateSext.on ? ":late" : ""), items: items,
       note: "Pasted together: Sext with the hymn " + SEXT_HYMN[hk] + " and only the antiphon, reading and versicle " +
-        (bvm ? "of the Saturday Commemoration of the Blessed Virgin Mary" : seasonWords(season)) + "." };
+        (bvm ? "of the Saturday Commemoration of the Blessed Virgin Mary" : seasonWords(season)) +
+        (lateSext.on ? "; the antiphon of " + (ymd(d).slice(5) === "12-24" ? "24 December, and its versicle," : "the day from \"17 to 23 December\"") + " from the Advent book" : "") + "." };
   }
   function saturdayRecipe() {
     if (!asm || !asm.marks || plain || state.ref || state.book !== "psalter" || state.day !== 6 || state.hour > 1) return null;
@@ -1158,10 +1207,11 @@
   }
   function seasonRecipe(sec) {
     var h = asm && asm.seasonal && asm.seasonal[sec.path], yr = h && bookHour && h[bookHour + " · Year " + sundayCycle(dayDate())];
-    var items = yr || h && bookHour && h[bookHour];
+    var wd = h && bookHour && h[bookHour + " · " + ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][dayDate().getDay()]];   // the Vigil's weekday Lauds: Week IV's psalms of the day
+    var items = yr || wd || h && bookHour && h[bookHour];
     if (!items || plain || state.ref) return null;
     var own = items.some(function (it) { return it.h && /^(Magnificat|Benedictus)/.test(it.h); });   // an Advent Sunday's, in the tone its antiphon names
-    return seasonFix(sec, { key: "season:" + sec.path + ":" + bookHour + (yr ? ":" + sundayCycle(dayDate()) : ""), items: items.slice(), magnificat: /Vespers/.test(bookHour) && !own,
+    return seasonFix(sec, { key: "season:" + sec.path + ":" + bookHour + (yr ? ":" + sundayCycle(dayDate()) : wd ? ":" + dayDate().getDay() : ""), items: items.slice(), magnificat: /Vespers/.test(bookHour) && !own,
       note: "Pasted together: " + sec.title + ", " + bookHour + ", with the psalms it points to put in their places." });
   }
   // What the seasonal books' feasts point to, put in by hand from the pages (the user, 22 Nov 2026: Christ the King).
@@ -1170,6 +1220,10 @@
   // Matins; sext: the psalter's opening and conclusion around the book's own Sext (its own hymn); drop: the simpler
   // "Or:" settings with the same words (the user's rule), [[page, from], [page, to]].
   var SEASON_FIX = {
+    "Advent-Christmas/17 24 December - Vigil of the Nativity.pdf": {   // its Invitatory is Mode II* (16 Dec 2026)
+      "Matins · On a weekday": { ps94: { at: [13, 0.508], mode: "II*VIII*", label: "II*" }, readings: { Biblical: [18, 0.603], Patristic: [19, 0.043] } },
+      "Matins · On Sunday": { ps94: { at: [0, 0.613], mode: "II*VIII*", label: "II*" } }
+    },
     "Advent-Christmas/18 The Nativity of Our Lord.pdf": {   // the book prints "Te Deum", then the Gospel sung, then "Te Decet laus"
       "Matins": { drop: [[[10, 0.546], [10, 0.625]], [[11, 0.442], [11, 0.521]], [[11, 0.768], [11, 0.832]], [[12, 0.5], [12, 0.562]], [[12, 0.815], [12, 0.896]], [[14, 0.162], [14, 0.244]], [[14, 0.436], [14, 0.655]], [[15, 0.631], [15, 0.712]], [[16, 0.413], [16, 0.494]], [[16, 0.81], [17, 0.166]]],
         ps94: { at: [8, 0.818], mode: "IVg", label: "IV g" }, readings: { Biblical: [14, 0.656], Patristic: [17, 0.168] }, tedeum: [17, 0.843] },

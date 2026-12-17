@@ -27,7 +27,7 @@ The psalter page is `psalter/` (unlisted, for the monks). Its sources and tools 
 
 ### How an hour is shown
 
-`show()` in app.js picks a recipe: `sundayRecipe` (Sat/Sun Vespers through the year) → `complineRecipe` → `sextRecipe` →
+`show()` in app.js picks a recipe: `sundayRecipe` (Sat/Sun Vespers through the year) → `complineRecipe` (on Wednesday and Sunday, the haustus days, Compline ends with the Ultima in place of Our Lady's antiphon, `ultima()`; on a feast her antiphon unless the switch after Compline says otherwise; the user, 17 Dec 2026) → `sextRecipe` →
 `saturdayRecipe` → `weekRecipe` (weekly Matins, Lauds, Vespers cut by season with `cutFile`, Sunday Te Deum) …, then
 `weeklyExtras` (Psalm 94, sung Benedictus), `withProper` (slots for the Proper) and `withReadings` (slots for the readings at Matins). `drawRecipe` draws the
 strips; each page sits in a `.pg` box (marks are placed on it), each reading slot is a `.lect-slot` that readings.js fills.

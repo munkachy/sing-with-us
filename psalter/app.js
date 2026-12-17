@@ -683,14 +683,15 @@
     return { hymn: hymn, marian: base.marian, tone: solemn ? "solemn" : "simple", vers: vers };
   }
   function complineRecipe() {
-    if (!asm || !asm.compline || plain || state.ref || state.book !== "psalter" || state.hour !== 4 || ultima()) return null;
-    var c = asm.compline, k = complineFor(dayDate()), h = c.hymns[k.hymn], m = k.marian && c.marian[k.marian];
+    if (!asm || !asm.compline || plain || state.ref || state.book !== "psalter" || state.hour !== 4) return null;
+    var c = asm.compline, ult = ultima(), k = complineFor(dayDate()), h = c.hymns[k.hymn], m = k.marian && c.marian[k.marian];
     if (!h) return null;
     var items = c.head.concat([{ h: h.label.replace(/^\d+\.\s*/, "") }], h.strips, c.chapter);
-    if (m) items = items.concat([{ h: m.label + ", " + k.tone + " tone" }], m[k.tone], [{ h: "Versicle and prayer" }], m.versicle[k.vers] || []);
-    return { key: "compline:" + k.hymn + ":" + k.marian + ":" + k.tone + ":" + k.vers, items: items,
+    if (ult) items = items.concat([{ h: "Benedictine Ultima (Wednesday and Sunday, in place of the antiphon of Our Lady)" }], [[ULTIMA, 0, 0, 1, "Ultima"]]);
+    else if (m) items = items.concat([{ h: m.label + ", " + k.tone + " tone" }], m[k.tone], [{ h: "Versicle and prayer" }], m.versicle[k.vers] || []);
+    return { key: "compline:" + k.hymn + ":" + k.marian + ":" + k.tone + ":" + k.vers + (ult ? ":ultima" : ""), items: items,
       note: "Pasted together: Compline with tonight's hymn only (" + h.label.replace(/^\d+\.\s*/, "") + ")" +
-        (m ? " and " + m.label + " in the " + k.tone + " tone" : "") + "." };
+        (ult ? " and the Ultima in place of the antiphon of Our Lady" : m ? " and " + m.label + " in the " + k.tone + " tone" : "") + "." };
   }
   // ---- Cutting by season, and Our Lady's Saturday (assembly.json "marks", made by books/tools/saturday.py) ----
   // Where the book prints choices ("Through the Year", Advent, Lent, Passiontide, Paschaltide …; on Saturdays
@@ -1523,8 +1524,9 @@
   }
 
   // ---- The end of the day (Br. Augustine) ----
-  // On the haustus days, Wednesday and Sunday, the community sings the Ultima instead of Compline.
-  // A feast or solemnity on a haustus day normally has no haustus, so Compline is the default then; the Abbot may decide otherwise.
+  // On the haustus days, Wednesday and Sunday, the community sings Compline and ends it with the Ultima in place of the
+  // antiphon of Our Lady (the user, 17 Dec 2026: "we do say the Ultima, but we also do regular Compline").
+  // A feast or solemnity on a haustus day normally has no haustus, so Our Lady's antiphon then; the Abbot may decide otherwise.
   var ULTIMA = "Ultima (Wednesday and Sunday, instead of Compline).pdf", wantCompline = null;
   function haustus() { return state.day === 0 || state.day === 3; }
   function feastNight() { var r = rankOf(ordoDay(dayDate())); return r === "Feast" || r === "Solemnity"; }
@@ -1606,11 +1608,11 @@
       box.appendChild(rip);
       if (haustus() && state.book === "psalter") {
         var sw = document.createElement("p"); sw.className = "de-switch";
-        var on = complineTonight(), a = document.createElement("a"); a.href = "#"; a.textContent = on ? "Show the Ultima instead" : "Show Compline instead";
+        var on = complineTonight(), a = document.createElement("a"); a.href = "#"; a.textContent = on ? "End with the Ultima instead" : "End with the antiphon of Our Lady instead";
         a.addEventListener("click", function (e) { e.preventDefault(); wantCompline = !on; render(); scrollTo(0, 0); });
         sw.appendChild(document.createTextNode(feastNight()
-          ? "A " + rankOf(ordoDay(dayDate())).toLowerCase() + " on a haustus day: normally no haustus, so Compline. If the Abbot keeps the haustus, the Ultima is sung instead. "
-          : "Wednesday and Sunday are haustus days: the Ultima instead of Compline. "));
+          ? "A " + rankOf(ordoDay(dayDate())).toLowerCase() + " on a haustus day: normally no haustus, so Compline ends with the antiphon of Our Lady. If the Abbot keeps the haustus, the Ultima is sung in its place. "
+          : "Wednesday and Sunday are haustus days: Compline ends with the Ultima in place of the antiphon of Our Lady. "));
         sw.appendChild(a); box.insertBefore(sw, box.firstChild);
       }
       box.hidden = false; return;
@@ -1697,7 +1699,7 @@
     if (window.PROPER) PROPER.update();
     var inBook = state.book !== "psalter" && books;
     if (!state.ref && easterNote()) { $("#pdf-view").hidden = true; $("#beta-view").hidden = true; msg(""); return; }   // Easter Sunday: no Matins or Lauds
-    var path = state.ref || (inBook ? books[state.book].sections[state.sec[state.book]].path : ultima() ? ULTIMA : fileKey(state.week, state.day, state.hour));
+    var path = state.ref || (inBook ? books[state.book].sections[state.sec[state.book]].path : fileKey(state.week, state.day, state.hour));
     index().then(function (idx) {
       if (vault.token !== token) return;
       var hourFile = !state.ref && !inBook && betaOn && idx.hours[path];
@@ -1710,7 +1712,7 @@
       window.PSALTER_IN.recipe = recipe;   // what was pasted together (for checking it)
       hymnNote(recipe); tedeumNote(recipe); toneNote(recipe);
       $("#asm-note-text").textContent = recipe ? recipe.note : ""; $("#asm-note").hidden = !recipe || !recipe.note;
-      $("#plain-note").hidden = !plain || !!state.ref || !(state.hour === 4 && !ultima() || state.hour === 2 || state.day === 6 && state.hour <= 1 || state.hour <= 1 || state.book === "Sanctoral" && !!bookHour || state.hour === 3);
+      $("#plain-note").hidden = !plain || !!state.ref || !(state.hour === 4 || state.hour === 2 || state.day === 6 && state.hour <= 1 || state.hour <= 1 || state.book === "Sanctoral" && !!bookHour || state.hour === 3);
       var keyP = vault.key ? Promise.resolve(vault.key) : savedKey();
       if (!keyP) { $("#lock").hidden = false; $("#beta-view").hidden = true; $("#pdf-view").hidden = true; return; }
       $("#lock").hidden = true;
@@ -1836,9 +1838,9 @@
     var vn = $("#view-note");
     vn.hidden = !viewing;
     if (viewing) $("#view-date").textContent = dayDate().toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric", year: "numeric" });
-    var cb = document.querySelector('[data-hour="4"]'); cb.textContent = haustus() && !complineTonight() ? "Ultima" : "Compline";
+    var cb = document.querySelector('[data-hour="4"]'); cb.textContent = "Compline";
     var weekly = state.hour <= 2;
-    $("#now-title").textContent = DAYS[state.day] + (weekly ? " · Week " + ROMAN[state.week] : "") + " · " + (ultima() ? "Ultima" : HOURS[state.hour]);
+    $("#now-title").textContent = DAYS[state.day] + (weekly ? " · Week " + ROMAN[state.week] : "") + " · " + HOURS[state.hour];
     if (inBook) $("#now-title").textContent = books[state.book].label + " · " + books[state.book].sections[state.sec[state.book]].title;
     document.title = (state.ref ? label(state.ref) : $("#now-title").textContent) + " · Monastic Psalter";
     var note = "";
@@ -2064,7 +2066,7 @@
       return out;
     },
     bvmSaturday: function (d) { return bvmSaturday(d); }, deadOffice: function (d, hour) { return deadOffice(d, hour); }, redraw: function () { render(); },
-    matins: function () { return !state.ref && (state.book === "psalter" ? state.hour === 0 && !ultima() : /Matins/.test(bookHour || "")); },
+    matins: function () { return !state.ref && (state.book === "psalter" ? state.hour === 0 : /Matins/.test(bookHour || "")); },
     printed: function (src, pg) {   // the page number printed in the book, for a page of a file
       var w = whereIs(src); return w ? w.start + pg - w.offset : pg + 1;
     } };

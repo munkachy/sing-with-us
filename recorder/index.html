@@ -17,22 +17,25 @@ body{background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacS
  padding:env(safe-area-inset-top,0) max(16px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));
  max-width:560px;margin:0 auto}
 h1{font:600 22px/1.2 Georgia,serif;margin:20px 0 4px}
-.sub{color:var(--dim);font-size:14px;margin:0 0 18px}
-.deck{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px 18px;text-align:center}
-#time{font:300 56px/1 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:1px;font-variant-numeric:tabular-nums}
-#state{color:var(--dim);font-size:14px;min-height:21px;margin:6px 0 14px}
-#meter{height:10px;border-radius:5px;background:#0e0a08;overflow:hidden;margin:0 0 22px}
-#lvl{height:100%;width:0;background:linear-gradient(90deg,var(--gold),var(--red));transition:width 60ms linear}
-.row{display:flex;gap:14px;justify-content:center;align-items:center}
+.sub{color:var(--dim);font-size:15px;margin:0 0 16px}
+.deck{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px}
+ol{margin:0;padding-left:22px}
+ol li{margin:0 0 10px}
+ol li:last-child{margin:0}
+b{color:#fff}
+.tip{color:var(--dim);font-size:14px;display:block;margin-top:2px}
+.pick{display:grid;place-items:center;min-height:64px;margin-top:16px;border-radius:14px;background:var(--gold);color:#1a120a;font-weight:600;font-size:17px;cursor:pointer;text-align:center;padding:0 16px}
+.pick:focus-within{outline:2px solid #fff;outline-offset:2px}
+#file{position:absolute;opacity:0;width:1px;height:1px}
+.opts{display:flex;gap:10px 16px;align-items:center;margin-top:14px;color:var(--dim);font-size:14px;flex-wrap:wrap}
+select{font:16px/1 inherit;color:var(--ink);background:#1b1511;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+input[type=checkbox]{width:20px;height:20px;accent-color:var(--gold);vertical-align:-4px;margin-right:6px}
+#prog{margin-top:14px}
+#prog .bar{height:10px;border-radius:5px;background:#0e0a08;overflow:hidden}
+#prog .bar div{height:100%;width:0;background:linear-gradient(90deg,var(--gold),var(--red))}
+#prog p{margin:6px 0 0;color:var(--dim);font-size:14px}
 button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
-#rec{width:92px;height:92px;border-radius:50%;border:4px solid var(--ink);background:transparent;display:grid;place-items:center}
-#rec i{display:block;width:62px;height:62px;border-radius:50%;background:var(--red);transition:all .2s}
-#rec.on i{width:34px;height:34px;border-radius:7px}
-.side{width:56px;height:56px;border-radius:50%;border:1px solid var(--line);background:#1b1511;font-size:13px}
-.side:disabled{opacity:.35;cursor:default}
-.opts{display:flex;gap:10px;justify-content:center;align-items:center;margin-top:20px;color:var(--dim);font-size:14px;flex-wrap:wrap}
-select{font:16px/1 inherit;color:var(--ink);background:#1b1511;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
 h2{font:600 17px/1.2 Georgia,serif;margin:26px 0 10px}
 #list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
 #list li{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
@@ -46,67 +49,68 @@ audio{width:100%;height:40px}
 .empty{color:var(--dim);font-size:14px}
 .note{color:var(--dim);font-size:13px;margin-top:22px}
 #err{color:#f0a08f;font-size:14px;margin-top:12px}
-@media(prefers-reduced-motion:reduce){#rec i,#lvl{transition:none}}
 </style>
 </head>
 <body>
 <h1>Recorder</h1>
-<p class="sub">Records from this phone's microphone straight to an MP3 file.</p>
+<p class="sub">Turns what your phone plays (a YouTube video, a podcast, anything with sound) into an MP3 file. Only the phone's own sound, no microphone.</p>
 
 <section class="deck">
- <div id="time">0:00</div>
- <div id="state">Ready</div>
- <div id="meter"><div id="lvl"></div></div>
- <div class="row">
-  <button class="side" id="pause" disabled aria-label="Pause">Pause</button>
-  <button id="rec" aria-label="Record"><i></i></button>
-  <button class="side" id="stop" disabled aria-label="Stop">Stop</button>
- </div>
+ <ol>
+  <li><b>Record the screen with the microphone off.</b> Open Control Center (swipe down from the top-right corner) and <b>touch and hold</b> the Screen Recording button (a circle inside a ring). Check that <b>Microphone</b> says <b>Off</b>, then tap <b>Start Recording</b>.
+   <span class="tip">No button? Settings › Control Center › add Screen Recording.</span></li>
+  <li><b>Play what you want to keep</b>, with headphones or the speaker, whichever you like: it doesn't matter, the sound is taken straight from the phone.</li>
+  <li><b>Stop</b> by tapping the red clock or pill at the top of the screen. The recording goes to Photos.</li>
+  <li><b>Choose it here</b> and the page makes the MP3.</li>
+ </ol>
+ <label class="pick" for="file">Choose the screen recording<input id="file" type="file" accept="video/*,audio/*"></label>
  <div class="opts">
   <label for="q">Quality</label>
   <select id="q">
-   <option value="64">Voice (64 kbps, mono)</option>
-   <option value="128" selected>Good (128 kbps, mono)</option>
-   <option value="192">Music (192 kbps, mono)</option>
+   <option value="96">Speech (96 kbps)</option>
+   <option value="160" selected>Good (160 kbps)</option>
+   <option value="256">Music (256 kbps)</option>
   </select>
+  <label><input type="checkbox" id="trim" checked>Cut silence at the start and end</label>
  </div>
+ <div id="prog" hidden><div class="bar"><div id="pbar"></div></div><p id="ptext"></p></div>
  <div id="err" hidden></div>
 </section>
 
-<h2>Recordings</h2>
+<h2>MP3 files</h2>
 <ul id="list"></ul>
-<p class="empty" id="empty">None yet. Tap the red button to start.</p>
+<p class="empty" id="empty">None yet.</p>
 
-<p class="note">Recordings stay on this phone (in this browser) until you save or delete them; nothing is uploaded. Keep the screen on while recording: if you switch apps or lock the phone, the browser may stop the microphone. On iPhone, "Save" offers Save to Files, AirDrop, Mail and the rest.</p>
+<p class="note">Everything happens on this phone; nothing is uploaded. The MP3s stay in this browser until you save or delete them; once saved, you can delete the screen recording from Photos. Some apps (Apple Music, Netflix and other protected content) give silence in screen recordings; YouTube and most others are fine. Long recordings take more memory: past about an hour, convert it in parts.</p>
 
 <script src="lame.min.js"></script>
 <script>
 {
 const $=id=>document.getElementById(id);
-const recB=$('rec'),pauseB=$('pause'),stopB=$('stop'),timeE=$('time'),stateE=$('state'),lvl=$('lvl'),q=$('q'),err=$('err'),list=$('list'),empty=$('empty');
-let ctx,stream,src,node,enc,chunks,running=false,paused=false,secs=0,tick,wake,started;
+const fileI=$('file'),q=$('q'),trim=$('trim'),err=$('err'),list=$('list'),empty=$('empty'),prog=$('prog'),pbar=$('pbar'),ptext=$('ptext');
 
-try{const s=localStorage.getItem('rec-q');if(s)q.value=s}catch(e){}
-q.onchange=()=>{try{localStorage.setItem('rec-q',q.value)}catch(e){}};
+try{const s=localStorage.getItem('rec-q2');if(s)q.value=s;const t=localStorage.getItem('rec-trim');if(t)trim.checked=t==='1'}catch(e){}
+q.onchange=()=>{try{localStorage.setItem('rec-q2',q.value)}catch(e){}};
+trim.onchange=()=>{try{localStorage.setItem('rec-trim',trim.checked?'1':'0')}catch(e){}};
 
-const fmt=s=>{s=Math.floor(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=String(s%60).padStart(2,'0');return h?`${h}:${String(m).padStart(2,'0')}:${x}`:`${m}:${x}`};
-const say=t=>stateE.textContent=t;
+const fmt=s=>{s=Math.round(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=String(s%60).padStart(2,'0');return h?`${h}:${String(m).padStart(2,'0')}:${x}`:`${m}:${x}`};
 const oops=t=>{err.textContent=t;err.hidden=false};
+const show=(f,t)=>{prog.hidden=false;pbar.style.width=Math.round(f*100)+'%';ptext.textContent=t};
+const breathe=()=>new Promise(r=>setTimeout(r,0));
 
-/* --- storage (IndexedDB), so a recording survives a reload --- */
-let db=null;
+/* --- storage (IndexedDB), so a file survives a reload --- */
+let db=null,mem=[];
 const open=()=>new Promise(r=>{try{const o=indexedDB.open('recorder',1);o.onupgradeneeded=()=>o.result.createObjectStore('r',{keyPath:'id'});o.onsuccess=()=>r(o.result);o.onerror=()=>r(null)}catch(e){r(null)}});
 const tx=(mode,f)=>new Promise(r=>{if(!db)return r(null);try{const t=db.transaction('r',mode);const out=f(t.objectStore('r'));t.oncomplete=()=>r(out&&out.result);t.onerror=()=>r(null)}catch(e){r(null)}});
 const all=async()=>(await tx('readonly',s=>s.getAll()))||[];
 const put=x=>tx('readwrite',s=>s.put(x));
 const del=id=>tx('readwrite',s=>s.delete(id));
-let mem=[]; // fallback if IndexedDB is unavailable
 
 function stamp(d){const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}.${p(d.getMinutes())}`}
 const safe=n=>(n.trim()||'Recording').replace(/[\\/:*?"<>|]+/g,'-')+'.mp3';
 
 async function render(){
- const items=db?await all():mem;
+ const items=db?await all():mem.slice();
  items.sort((a,b)=>b.id-a.id);
  empty.hidden=items.length>0;
  for(const li of [...list.children]){const u=li.dataset.url;if(u)URL.revokeObjectURL(u)}
@@ -115,6 +119,7 @@ async function render(){
   const url=URL.createObjectURL(it.blob);
   const li=document.createElement('li');li.dataset.url=url;
   const name=document.createElement('input');name.className='name';name.value=it.name;name.id='n'+it.id;name.setAttribute('aria-label','Name');
+  const dl=document.createElement('a');dl.href=url;dl.download=safe(it.name);dl.textContent='Download';
   name.onchange=async()=>{it.name=name.value.trim()||it.name;if(db)await put(it);dl.download=safe(it.name)};
   const meta=document.createElement('div');meta.className='meta';
   meta.textContent=`${fmt(it.secs)} · ${(it.blob.size/1048576).toFixed(1)} MB · ${it.kbps} kbps MP3`;
@@ -126,7 +131,6 @@ async function render(){
    try{if(navigator.canShare&&navigator.canShare({files:[file()]})){await navigator.share({files:[file()],title:it.name});return}}catch(e){if(e&&e.name==='AbortError')return}
    dl.click();
   };
-  const dl=document.createElement('a');dl.href=url;dl.download=safe(it.name);dl.textContent='Download';
   const x=document.createElement('button');x.className='del';x.textContent='Delete';
   x.onclick=async()=>{if(x.dataset.sure){if(db)await del(it.id);else mem=mem.filter(m=>m!==it);render()}else{x.dataset.sure=1;x.textContent='Sure?';setTimeout(()=>{delete x.dataset.sure;x.textContent='Delete'},3000)}};
   acts.append(share,dl,x);
@@ -134,108 +138,62 @@ async function render(){
  }
 }
 
-/* --- recording --- */
-const SAMPLES=1152;
-function toInt16(f){const o=new Int16Array(f.length);for(let i=0;i<f.length;i++){let s=f[i];s=s<-1?-1:s>1?1:s;o[i]=s<0?s*0x8000:s*0x7fff}return o}
+/* --- convert --- */
+function decode(buf){
+ // An offline context decodes without touching the phone's speakers or headphones.
+ const OAC=window.OfflineAudioContext||window.webkitOfflineAudioContext;
+ const c=new OAC(2,1,44100);
+ return new Promise((ok,no)=>{
+  try{const p=c.decodeAudioData(buf,ok,no);if(p&&p.then)p.then(ok,no)}catch(e){no(e)}
+ });
+}
+function edges(chs,rate){
+ // First and last moment with real sound, with half a second kept either side.
+ const th=0.004,n=chs[0].length;let a=0,b=n;
+ const loud=i=>chs.some(c=>Math.abs(c[i])>th);
+ while(a<n&&!loud(a))a++;
+ while(b>a&&!loud(b-1))b--;
+ if(a>=b)return [0,n];
+ return [Math.max(0,a-(rate/2|0)),Math.min(n,b+(rate/2|0))];
+}
+const I16=(f,a,b)=>{const o=new Int16Array(b-a);for(let i=a,j=0;i<b;i++,j++){let s=f[i];s=s<-1?-1:s>1?1:s;o[j]=s<0?s*0x8000:s*0x7fff}return o};
 
-let frames=0,heard=false,dog,lastBuf;
-function wire(){
- // (Re)build the audio graph on the current context.
- const rate=ctx.sampleRate;
- enc=new lamejs.Mp3Encoder(1,rate,+q.value);chunks=[];frames=0;heard=false;
- src=ctx.createMediaStreamSource(stream);
- node=ctx.createScriptProcessor(4096,1,1);
- let buf=new Float32Array(0);
- node.onaudioprocess=e=>{
-  const d=e.inputBuffer.getChannelData(0);
-  let pk=0;for(let i=0;i<d.length;i+=8){const a=Math.abs(d[i]);if(a>pk)pk=a}
-  if(pk>0)heard=true;
-  lvl.style.width=Math.min(100,Math.sqrt(pk)*110)+'%';
-  if(!running||paused)return;
-  frames+=d.length;secs=frames/rate;
-  const nb=new Float32Array(buf.length+d.length);nb.set(buf);nb.set(d,buf.length);buf=nb;
-  let i=0;
-  for(;i+SAMPLES<=buf.length;i+=SAMPLES){const mp3=enc.encodeBuffer(toInt16(buf.subarray(i,i+SAMPLES)));if(mp3.length)chunks.push(new Uint8Array(mp3))}
-  buf=buf.slice(i);
- };
- const mute=ctx.createGain();mute.gain.value=0; // keeps the processor running without playing back
- src.connect(node);node.connect(mute);mute.connect(ctx.destination);
-}
-function unlock(c){
- // iPhones only let audio start inside the tap itself: resume and play a silent sample now, without waiting.
- try{c.resume()}catch(e){}
- try{const b=c.createBuffer(1,1,c.sampleRate),s=c.createBufferSource();s.buffer=b;s.connect(c.destination);s.start(0)}catch(e){}
-}
-async function start(){
+fileI.onchange=async()=>{
+ const f=fileI.files&&fileI.files[0];fileI.value='';
+ if(!f)return;
  err.hidden=true;
- if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){oops('This browser cannot use the microphone here. If you opened the link inside another app, open it in Safari instead.');return}
  if(typeof lamejs==='undefined'){oops('The MP3 encoder did not load. Check the connection and reload.');return}
- const AC=window.AudioContext||window.webkitAudioContext;
- ctx=new AC();unlock(ctx);
- say('Asking for the microphone…');
  try{
-  try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
-  catch(e){if(e&&e.name==='NotAllowedError')throw e;stream=await navigator.mediaDevices.getUserMedia({audio:true})}
- }catch(e){try{ctx.close()}catch(x){}say('Ready');oops(e&&e.name==='NotAllowedError'?'Microphone permission was refused. On iPhone: Settings › Safari › Microphone (or the "aA" menu › Website Settings), allow it, reload, and try again.':'Could not open the microphone ('+(e&&e.name||e)+').');return}
- try{if(ctx.state!=='running')await ctx.resume()}catch(e){}
- wire();
- running=true;paused=false;secs=0;started=new Date();
- tick=setInterval(()=>{timeE.textContent=fmt(secs)},250);
- try{wake=await navigator.wakeLock.request('screen')}catch(e){wake=null}
- recB.classList.add('on');recB.setAttribute('aria-label','Stop');
- pauseB.disabled=false;stopB.disabled=false;q.disabled=true;
- say('Starting…');
- // Watchdog: some iPhones give a silent or stalled context when it was made before the microphone opened.
- // If no sound arrives, rebuild the context now that the microphone is live.
- let tries=0;clearInterval(dog);
- dog=setInterval(async()=>{
-  if(!running){clearInterval(dog);return}
-  if(heard&&frames>0){say(paused?'Paused':'Recording');return}
-  if(++tries===4||tries===8){
-   try{node.disconnect();src.disconnect()}catch(e){}
-   try{await ctx.close()}catch(e){}
-   ctx=new AC();unlock(ctx);try{await ctx.resume()}catch(e){}
-   wire();
+  show(0,'Reading '+(f.size/1048576).toFixed(0)+' MB…');await breathe();
+  const raw=await f.arrayBuffer();
+  show(0,'Taking out the sound…');await breathe();
+  let ab;
+  try{ab=await decode(raw)}catch(e){throw new Error('This file has no sound the phone can read. Was the recording made with sound? (Very long recordings can also fail: try a shorter one.)')}
+  const rate=ab.sampleRate,stereo=ab.numberOfChannels>1;
+  const chs=stereo?[ab.getChannelData(0),ab.getChannelData(1)]:[ab.getChannelData(0)];
+  if(!chs.some(c=>{for(let i=0;i<c.length;i+=64)if(Math.abs(c[i])>0.001)return true;return false})){
+   throw new Error('The recording is silent. Make sure the video was playing with its sound on, and that the app you played from allows screen recording (protected music and films come out silent).');
   }
-  if(tries>=12){
-   const st=ctx.state,tr=stream.getAudioTracks()[0];
-   say('No sound is reaching the page');
-   oops('The microphone opened but no sound is coming through (audio: '+st+', mic: '+(tr?tr.readyState+(tr.muted?', muted':''):'none')+'). Tap Stop, then tap Record again. If it still fails, close the tab and open the page fresh in Safari.');
-   clearInterval(dog);
+  const [a,b]=trim.checked?edges(chs,rate):[0,chs[0].length];
+  const kbps=+q.value;
+  const enc=new lamejs.Mp3Encoder(stereo?2:1,rate,kbps);
+  const out=[],BLOCK=1152*64;
+  for(let i=a;i<b;i+=BLOCK){
+   const j=Math.min(b,i+BLOCK);
+   const m=stereo?enc.encodeBuffer(I16(chs[0],i,j),I16(chs[1],i,j)):enc.encodeBuffer(I16(chs[0],i,j));
+   if(m.length)out.push(new Uint8Array(m));
+   show((j-a)/(b-a),'Making the MP3… '+Math.round((j-a)/(b-a)*100)+'%');
+   await breathe();
   }
- },500);
-}
-
-async function stop(){
- if(!running)return;
- running=false;clearInterval(tick);clearInterval(dog);
- const end=enc.flush();if(end.length)chunks.push(new Uint8Array(end));
- try{node.disconnect();src.disconnect()}catch(e){}
- stream.getTracks().forEach(t=>t.stop());
- try{await ctx.close()}catch(e){}
- try{wake&&await wake.release()}catch(e){}
- lvl.style.width='0';
- recB.classList.remove('on');recB.setAttribute('aria-label','Record');
- pauseB.disabled=true;pauseB.textContent='Pause';stopB.disabled=true;q.disabled=false;
- if(!frames){chunks=[];timeE.textContent='0:00';say('Nothing was recorded');oops('No sound reached the page, so nothing was saved. Try again; if it keeps happening, tell me what the line above the meter said.');return}
- const blob=new Blob(chunks,{type:'audio/mpeg'});chunks=[];
- const it={id:Date.now(),name:'Recording '+stamp(started),secs,kbps:+q.value,blob};
- if(db)await put(it);else mem.push(it);
- timeE.textContent='0:00';say('Saved below as MP3');
- render();
-}
-
-recB.onclick=()=>running?stop():start();
-document.addEventListener('touchend',()=>{if(running&&ctx&&ctx.state!=='running')unlock(ctx)},{passive:true});
-stopB.onclick=stop;
-pauseB.onclick=()=>{if(!running)return;paused=!paused;pauseB.textContent=paused?'Resume':'Pause';say(paused?'Paused':'Recording');if(!paused)try{ctx.resume()}catch(e){}};
-document.addEventListener('visibilitychange',async()=>{
- if(document.visibilityState==='visible'&&running){
-  try{if(ctx.state!=='running')await ctx.resume()}catch(e){}
-  try{wake=await navigator.wakeLock.request('screen')}catch(e){}
- }
-});
-window.addEventListener('beforeunload',e=>{if(running){e.preventDefault();e.returnValue=''}});
+  const end=enc.flush();if(end.length)out.push(new Uint8Array(end));
+  const base=f.name.replace(/\.[^.]+$/,'');
+  const it={id:Date.now(),name:!base||/^(IMG|RPReplay|trim)[_ .-]/i.test(base)?'Recording '+stamp(new Date(f.lastModified||Date.now())):base,
+   secs:(b-a)/rate,kbps,blob:new Blob(out,{type:'audio/mpeg'})};
+  if(db)await put(it);else mem.push(it);
+  show(1,'Done: '+fmt(it.secs)+' of sound. Tap Save below to keep it.');
+  render();
+ }catch(e){prog.hidden=true;oops(e&&e.message||String(e))}
+};
 
 open().then(d=>{db=d;render()});
 }

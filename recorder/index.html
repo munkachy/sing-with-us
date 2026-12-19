@@ -138,26 +138,21 @@ async function render(){
 const SAMPLES=1152;
 function toInt16(f){const o=new Int16Array(f.length);for(let i=0;i<f.length;i++){let s=f[i];s=s<-1?-1:s>1?1:s;o[i]=s<0?s*0x8000:s*0x7fff}return o}
 
-async function start(){
- err.hidden=true;
- if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){oops('This browser cannot use the microphone here. Open the page in Safari or Chrome (over https).');return}
- if(typeof lamejs==='undefined'){oops('The MP3 encoder did not load. Check the connection and reload.');return}
- const AC=window.AudioContext||window.webkitAudioContext;
- ctx=new AC(); // created inside the tap, as iPhones require
- try{
-  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1}});
- }catch(e){ctx.close();oops(e&&e.name==='NotAllowedError'?'Microphone permission was refused. Allow it in the browser\'s settings for this site, then try again.':'Could not open the microphone ('+(e&&e.name||e)+').');return}
- if(ctx.state==='suspended')await ctx.resume();
+let frames=0,heard=false,dog,lastBuf;
+function wire(){
+ // (Re)build the audio graph on the current context.
  const rate=ctx.sampleRate;
- enc=new lamejs.Mp3Encoder(1,rate,+q.value);chunks=[];
+ enc=new lamejs.Mp3Encoder(1,rate,+q.value);chunks=[];frames=0;heard=false;
  src=ctx.createMediaStreamSource(stream);
  node=ctx.createScriptProcessor(4096,1,1);
  let buf=new Float32Array(0);
  node.onaudioprocess=e=>{
   const d=e.inputBuffer.getChannelData(0);
   let pk=0;for(let i=0;i<d.length;i+=8){const a=Math.abs(d[i]);if(a>pk)pk=a}
+  if(pk>0)heard=true;
   lvl.style.width=Math.min(100,Math.sqrt(pk)*110)+'%';
   if(!running||paused)return;
+  frames+=d.length;secs=frames/rate;
   const nb=new Float32Array(buf.length+d.length);nb.set(buf);nb.set(d,buf.length);buf=nb;
   let i=0;
   for(;i+SAMPLES<=buf.length;i+=SAMPLES){const mp3=enc.encodeBuffer(toInt16(buf.subarray(i,i+SAMPLES)));if(mp3.length)chunks.push(new Uint8Array(mp3))}
@@ -165,17 +160,55 @@ async function start(){
  };
  const mute=ctx.createGain();mute.gain.value=0; // keeps the processor running without playing back
  src.connect(node);node.connect(mute);mute.connect(ctx.destination);
+}
+function unlock(c){
+ // iPhones only let audio start inside the tap itself: resume and play a silent sample now, without waiting.
+ try{c.resume()}catch(e){}
+ try{const b=c.createBuffer(1,1,c.sampleRate),s=c.createBufferSource();s.buffer=b;s.connect(c.destination);s.start(0)}catch(e){}
+}
+async function start(){
+ err.hidden=true;
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){oops('This browser cannot use the microphone here. If you opened the link inside another app, open it in Safari instead.');return}
+ if(typeof lamejs==='undefined'){oops('The MP3 encoder did not load. Check the connection and reload.');return}
+ const AC=window.AudioContext||window.webkitAudioContext;
+ ctx=new AC();unlock(ctx);
+ say('Asking for the microphone…');
+ try{
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}})}
+  catch(e){if(e&&e.name==='NotAllowedError')throw e;stream=await navigator.mediaDevices.getUserMedia({audio:true})}
+ }catch(e){try{ctx.close()}catch(x){}say('Ready');oops(e&&e.name==='NotAllowedError'?'Microphone permission was refused. On iPhone: Settings › Safari › Microphone (or the "aA" menu › Website Settings), allow it, reload, and try again.':'Could not open the microphone ('+(e&&e.name||e)+').');return}
+ try{if(ctx.state!=='running')await ctx.resume()}catch(e){}
+ wire();
  running=true;paused=false;secs=0;started=new Date();
- tick=setInterval(()=>{if(!paused){secs+=.25;timeE.textContent=fmt(secs)}},250);
+ tick=setInterval(()=>{timeE.textContent=fmt(secs)},250);
  try{wake=await navigator.wakeLock.request('screen')}catch(e){wake=null}
  recB.classList.add('on');recB.setAttribute('aria-label','Stop');
  pauseB.disabled=false;stopB.disabled=false;q.disabled=true;
- say('Recording');
+ say('Starting…');
+ // Watchdog: some iPhones give a silent or stalled context when it was made before the microphone opened.
+ // If no sound arrives, rebuild the context now that the microphone is live.
+ let tries=0;clearInterval(dog);
+ dog=setInterval(async()=>{
+  if(!running){clearInterval(dog);return}
+  if(heard&&frames>0){say(paused?'Paused':'Recording');return}
+  if(++tries===4||tries===8){
+   try{node.disconnect();src.disconnect()}catch(e){}
+   try{await ctx.close()}catch(e){}
+   ctx=new AC();unlock(ctx);try{await ctx.resume()}catch(e){}
+   wire();
+  }
+  if(tries>=12){
+   const st=ctx.state,tr=stream.getAudioTracks()[0];
+   say('No sound is reaching the page');
+   oops('The microphone opened but no sound is coming through (audio: '+st+', mic: '+(tr?tr.readyState+(tr.muted?', muted':''):'none')+'). Tap Stop, then tap Record again. If it still fails, close the tab and open the page fresh in Safari.');
+   clearInterval(dog);
+  }
+ },500);
 }
 
 async function stop(){
  if(!running)return;
- running=false;clearInterval(tick);
+ running=false;clearInterval(tick);clearInterval(dog);
  const end=enc.flush();if(end.length)chunks.push(new Uint8Array(end));
  try{node.disconnect();src.disconnect()}catch(e){}
  stream.getTracks().forEach(t=>t.stop());
@@ -184,6 +217,7 @@ async function stop(){
  lvl.style.width='0';
  recB.classList.remove('on');recB.setAttribute('aria-label','Record');
  pauseB.disabled=true;pauseB.textContent='Pause';stopB.disabled=true;q.disabled=false;
+ if(!frames){chunks=[];timeE.textContent='0:00';say('Nothing was recorded');oops('No sound reached the page, so nothing was saved. Try again; if it keeps happening, tell me what the line above the meter said.');return}
  const blob=new Blob(chunks,{type:'audio/mpeg'});chunks=[];
  const it={id:Date.now(),name:'Recording '+stamp(started),secs,kbps:+q.value,blob};
  if(db)await put(it);else mem.push(it);
@@ -192,8 +226,9 @@ async function stop(){
 }
 
 recB.onclick=()=>running?stop():start();
+document.addEventListener('touchend',()=>{if(running&&ctx&&ctx.state!=='running')unlock(ctx)},{passive:true});
 stopB.onclick=stop;
-pauseB.onclick=()=>{if(!running)return;paused=!paused;pauseB.textContent=paused?'Resume':'Pause';say(paused?'Paused':'Recording')};
+pauseB.onclick=()=>{if(!running)return;paused=!paused;pauseB.textContent=paused?'Resume':'Pause';say(paused?'Paused':'Recording');if(!paused)try{ctx.resume()}catch(e){}};
 document.addEventListener('visibilitychange',async()=>{
  if(document.visibilityState==='visible'&&running){
   try{if(ctx.state!=='running')await ctx.resume()}catch(e){}

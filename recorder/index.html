@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Recorder</title>
+<link rel="icon" type="image/png" href="../assets/img/crest-icon.png">
+<link rel="apple-touch-icon" href="../psalter/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#16110d">
+<style>
+:root{color-scheme:dark;--bg:#16110d;--panel:#241c16;--line:#3a2e25;--ink:#f3eadf;--dim:#b3a594;--red:#d9402b;--gold:#d8a64a}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;
+ padding:env(safe-area-inset-top,0) max(16px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));
+ max-width:560px;margin:0 auto}
+h1{font:600 22px/1.2 Georgia,serif;margin:20px 0 4px}
+.sub{color:var(--dim);font-size:14px;margin:0 0 18px}
+.deck{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px 18px;text-align:center}
+#time{font:300 56px/1 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:1px;font-variant-numeric:tabular-nums}
+#state{color:var(--dim);font-size:14px;min-height:21px;margin:6px 0 14px}
+#meter{height:10px;border-radius:5px;background:#0e0a08;overflow:hidden;margin:0 0 22px}
+#lvl{height:100%;width:0;background:linear-gradient(90deg,var(--gold),var(--red));transition:width 60ms linear}
+.row{display:flex;gap:14px;justify-content:center;align-items:center}
+button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+#rec{width:92px;height:92px;border-radius:50%;border:4px solid var(--ink);background:transparent;display:grid;place-items:center}
+#rec i{display:block;width:62px;height:62px;border-radius:50%;background:var(--red);transition:all .2s}
+#rec.on i{width:34px;height:34px;border-radius:7px}
+.side{width:56px;height:56px;border-radius:50%;border:1px solid var(--line);background:#1b1511;font-size:13px}
+.side:disabled{opacity:.35;cursor:default}
+.opts{display:flex;gap:10px;justify-content:center;align-items:center;margin-top:20px;color:var(--dim);font-size:14px;flex-wrap:wrap}
+select{font:16px/1 inherit;color:var(--ink);background:#1b1511;border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+h2{font:600 17px/1.2 Georgia,serif;margin:26px 0 10px}
+#list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+#list li{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
+.name{width:100%;font:16px/1.3 inherit;color:var(--ink);background:transparent;border:0;border-bottom:1px dashed var(--line);padding:4px 0}
+.meta{color:var(--dim);font-size:13px;margin:4px 0 8px}
+audio{width:100%;height:40px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.acts button,.acts a{flex:1 1 auto;min-height:44px;border-radius:10px;border:1px solid var(--line);background:#1b1511;color:var(--ink);text-decoration:none;display:grid;place-items:center;font-size:15px;padding:0 12px}
+.acts .go{background:var(--gold);color:#1a120a;border-color:var(--gold);font-weight:600}
+.acts .del{flex:0 0 auto;color:#e7a090}
+.empty{color:var(--dim);font-size:14px}
+.note{color:var(--dim);font-size:13px;margin-top:22px}
+#err{color:#f0a08f;font-size:14px;margin-top:12px}
+@media(prefers-reduced-motion:reduce){#rec i,#lvl{transition:none}}
+</style>
+</head>
+<body>
+<h1>Recorder</h1>
+<p class="sub">Records from this phone's microphone straight to an MP3 file.</p>
+
+<section class="deck">
+ <div id="time">0:00</div>
+ <div id="state">Ready</div>
+ <div id="meter"><div id="lvl"></div></div>
+ <div class="row">
+  <button class="side" id="pause" disabled aria-label="Pause">Pause</button>
+  <button id="rec" aria-label="Record"><i></i></button>
+  <button class="side" id="stop" disabled aria-label="Stop">Stop</button>
+ </div>
+ <div class="opts">
+  <label for="q">Quality</label>
+  <select id="q">
+   <option value="64">Voice (64 kbps, mono)</option>
+   <option value="128" selected>Good (128 kbps, mono)</option>
+   <option value="192">Music (192 kbps, mono)</option>
+  </select>
+ </div>
+ <div id="err" hidden></div>
+</section>
+
+<h2>Recordings</h2>
+<ul id="list"></ul>
+<p class="empty" id="empty">None yet. Tap the red button to start.</p>
+
+<p class="note">Recordings stay on this phone (in this browser) until you save or delete them; nothing is uploaded. Keep the screen on while recording: if you switch apps or lock the phone, the browser may stop the microphone. On iPhone, "Save" offers Save to Files, AirDrop, Mail and the rest.</p>
+
+<script src="lame.min.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const recB=$('rec'),pauseB=$('pause'),stopB=$('stop'),timeE=$('time'),stateE=$('state'),lvl=$('lvl'),q=$('q'),err=$('err'),list=$('list'),empty=$('empty');
+let ctx,stream,src,node,enc,chunks,running=false,paused=false,secs=0,tick,wake,started;
+
+try{const s=localStorage.getItem('rec-q');if(s)q.value=s}catch(e){}
+q.onchange=()=>{try{localStorage.setItem('rec-q',q.value)}catch(e){}};
+
+const fmt=s=>{s=Math.floor(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=String(s%60).padStart(2,'0');return h?`${h}:${String(m).padStart(2,'0')}:${x}`:`${m}:${x}`};
+const say=t=>stateE.textContent=t;
+const oops=t=>{err.textContent=t;err.hidden=false};
+
+/* --- storage (IndexedDB), so a recording survives a reload --- */
+let db=null;
+const open=()=>new Promise(r=>{try{const o=indexedDB.open('recorder',1);o.onupgradeneeded=()=>o.result.createObjectStore('r',{keyPath:'id'});o.onsuccess=()=>r(o.result);o.onerror=()=>r(null)}catch(e){r(null)}});
+const tx=(mode,f)=>new Promise(r=>{if(!db)return r(null);try{const t=db.transaction('r',mode);const out=f(t.objectStore('r'));t.oncomplete=()=>r(out&&out.result);t.onerror=()=>r(null)}catch(e){r(null)}});
+const all=async()=>(await tx('readonly',s=>s.getAll()))||[];
+const put=x=>tx('readwrite',s=>s.put(x));
+const del=id=>tx('readwrite',s=>s.delete(id));
+let mem=[]; // fallback if IndexedDB is unavailable
+
+function stamp(d){const p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}.${p(d.getMinutes())}`}
+const safe=n=>(n.trim()||'Recording').replace(/[\\/:*?"<>|]+/g,'-')+'.mp3';
+
+async function render(){
+ const items=db?await all():mem;
+ items.sort((a,b)=>b.id-a.id);
+ empty.hidden=items.length>0;
+ for(const li of [...list.children]){const u=li.dataset.url;if(u)URL.revokeObjectURL(u)}
+ list.textContent='';
+ for(const it of items){
+  const url=URL.createObjectURL(it.blob);
+  const li=document.createElement('li');li.dataset.url=url;
+  const name=document.createElement('input');name.className='name';name.value=it.name;name.id='n'+it.id;name.setAttribute('aria-label','Name');
+  name.onchange=async()=>{it.name=name.value.trim()||it.name;if(db)await put(it);dl.download=safe(it.name)};
+  const meta=document.createElement('div');meta.className='meta';
+  meta.textContent=`${fmt(it.secs)} · ${(it.blob.size/1048576).toFixed(1)} MB · ${it.kbps} kbps MP3`;
+  const au=document.createElement('audio');au.controls=true;au.preload='metadata';au.src=url;
+  const acts=document.createElement('div');acts.className='acts';
+  const share=document.createElement('button');share.className='go';share.textContent='Save';
+  const file=()=>new File([it.blob],safe(it.name),{type:'audio/mpeg'});
+  share.onclick=async()=>{
+   try{if(navigator.canShare&&navigator.canShare({files:[file()]})){await navigator.share({files:[file()],title:it.name});return}}catch(e){if(e&&e.name==='AbortError')return}
+   dl.click();
+  };
+  const dl=document.createElement('a');dl.href=url;dl.download=safe(it.name);dl.textContent='Download';
+  const x=document.createElement('button');x.className='del';x.textContent='Delete';
+  x.onclick=async()=>{if(x.dataset.sure){if(db)await del(it.id);else mem=mem.filter(m=>m!==it);render()}else{x.dataset.sure=1;x.textContent='Sure?';setTimeout(()=>{delete x.dataset.sure;x.textContent='Delete'},3000)}};
+  acts.append(share,dl,x);
+  li.append(name,meta,au,acts);list.append(li);
+ }
+}
+
+/* --- recording --- */
+const SAMPLES=1152;
+function toInt16(f){const o=new Int16Array(f.length);for(let i=0;i<f.length;i++){let s=f[i];s=s<-1?-1:s>1?1:s;o[i]=s<0?s*0x8000:s*0x7fff}return o}
+
+async function start(){
+ err.hidden=true;
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){oops('This browser cannot use the microphone here. Open the page in Safari or Chrome (over https).');return}
+ if(typeof lamejs==='undefined'){oops('The MP3 encoder did not load. Check the connection and reload.');return}
+ const AC=window.AudioContext||window.webkitAudioContext;
+ ctx=new AC(); // created inside the tap, as iPhones require
+ try{
+  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1}});
+ }catch(e){ctx.close();oops(e&&e.name==='NotAllowedError'?'Microphone permission was refused. Allow it in the browser\'s settings for this site, then try again.':'Could not open the microphone ('+(e&&e.name||e)+').');return}
+ if(ctx.state==='suspended')await ctx.resume();
+ const rate=ctx.sampleRate;
+ enc=new lamejs.Mp3Encoder(1,rate,+q.value);chunks=[];
+ src=ctx.createMediaStreamSource(stream);
+ node=ctx.createScriptProcessor(4096,1,1);
+ let buf=new Float32Array(0);
+ node.onaudioprocess=e=>{
+  const d=e.inputBuffer.getChannelData(0);
+  let pk=0;for(let i=0;i<d.length;i+=8){const a=Math.abs(d[i]);if(a>pk)pk=a}
+  lvl.style.width=Math.min(100,Math.sqrt(pk)*110)+'%';
+  if(!running||paused)return;
+  const nb=new Float32Array(buf.length+d.length);nb.set(buf);nb.set(d,buf.length);buf=nb;
+  let i=0;
+  for(;i+SAMPLES<=buf.length;i+=SAMPLES){const mp3=enc.encodeBuffer(toInt16(buf.subarray(i,i+SAMPLES)));if(mp3.length)chunks.push(new Uint8Array(mp3))}
+  buf=buf.slice(i);
+ };
+ const mute=ctx.createGain();mute.gain.value=0; // keeps the processor running without playing back
+ src.connect(node);node.connect(mute);mute.connect(ctx.destination);
+ running=true;paused=false;secs=0;started=new Date();
+ tick=setInterval(()=>{if(!paused){secs+=.25;timeE.textContent=fmt(secs)}},250);
+ try{wake=await navigator.wakeLock.request('screen')}catch(e){wake=null}
+ recB.classList.add('on');recB.setAttribute('aria-label','Stop');
+ pauseB.disabled=false;stopB.disabled=false;q.disabled=true;
+ say('Recording');
+}
+
+async function stop(){
+ if(!running)return;
+ running=false;clearInterval(tick);
+ const end=enc.flush();if(end.length)chunks.push(new Uint8Array(end));
+ try{node.disconnect();src.disconnect()}catch(e){}
+ stream.getTracks().forEach(t=>t.stop());
+ try{await ctx.close()}catch(e){}
+ try{wake&&await wake.release()}catch(e){}
+ lvl.style.width='0';
+ recB.classList.remove('on');recB.setAttribute('aria-label','Record');
+ pauseB.disabled=true;pauseB.textContent='Pause';stopB.disabled=true;q.disabled=false;
+ const blob=new Blob(chunks,{type:'audio/mpeg'});chunks=[];
+ const it={id:Date.now(),name:'Recording '+stamp(started),secs,kbps:+q.value,blob};
+ if(db)await put(it);else mem.push(it);
+ timeE.textContent='0:00';say('Saved below as MP3');
+ render();
+}
+
+recB.onclick=()=>running?stop():start();
+stopB.onclick=stop;
+pauseB.onclick=()=>{if(!running)return;paused=!paused;pauseB.textContent=paused?'Resume':'Pause';say(paused?'Paused':'Recording')};
+document.addEventListener('visibilitychange',async()=>{
+ if(document.visibilityState==='visible'&&running){
+  try{if(ctx.state!=='running')await ctx.resume()}catch(e){}
+  try{wake=await navigator.wakeLock.request('screen')}catch(e){}
+ }
+});
+window.addEventListener('beforeunload',e=>{if(running){e.preventDefault();e.returnValue=''}});
+
+open().then(d=>{db=d;render()});
+}
+</script>
+</body>
+</html>

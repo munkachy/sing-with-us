@@ -84,7 +84,7 @@
     var F = /Solemnity|Feast/;
     if (s && F.test(x.r || "") && !F.test(s[1])) return null;   // the ordo's (or the house's) own feast stands
     if (!s || new Date(y, m, d).getDay() === 0 || /^\s*†/.test(x.t) || /OCTAVE OF EASTER/i.test(x.t) || civic(key) || ladySat(key)) return null;
-    if ((m === 11 && d >= 17) || (m === 0 && d === 1)) return null;
+    if ((m === 11 && d >= 17) || (m === 0 && (d === 1 || d === 3))) return null;   // 3 Jan: the Holy Name is not observed (the choir's card, 27 Dec 2026)
     return { t: s[0], r: s[1] };   // the Liber's rank outranks the ordo's (the user, 8 Nov 2026)
   }
   function ourDead(key) {   // [title, name, year]: the Congregation's list for our house, and anyone only in our necrology
@@ -116,6 +116,7 @@
       grid.innerHTML = ""; agenda.innerHTML = "";
       msg.hidden = !!o;
       if (!o) { msg.textContent = "The ordo for " + y + " isn't here yet. The Congregation usually publishes the new year's ordo in December."; return; }
+      if (!o[ymd(y, m, 1)]) { msg.hidden = false; msg.textContent = "The ordo for this month isn't here yet: the year so far is typed from the printed ordo, a month at a time, until the Congregation's file comes out."; }
       WD.forEach(function (w) { grid.appendChild(el("div", "wd", w.slice(0, 2))); });
       var first = new Date(y, m, 1).getDay(), days = new Date(y, m + 1, 0).getDate();
       for (var i = 0; i < first; i++) grid.appendChild(el("div", "cell empty"));
